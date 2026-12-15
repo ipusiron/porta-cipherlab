@@ -106,8 +106,11 @@
     toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
   }
 
+  let copyVersion = 0;
   async function copyFrom(textarea) {
+    const version = ++copyVersion;
     const text = textarea.value;
+    const current = () => version === copyVersion && text === textarea.value && !textarea.closest('[hidden]');
     if (!text) {
       showToast(t('toast.nothingToCopy'));
       return;
@@ -115,12 +118,13 @@
     try {
       if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(text);
-        showToast(t('toast.copied'));
+        if (current()) showToast(t('toast.copied'));
         return;
       }
     } catch (e) {
       // 下の方法を試す
     }
+    if (!current()) return;
     textarea.select();
     let ok = false;
     try {
@@ -344,7 +348,9 @@
   }
   $('lookupPair').addEventListener('input', updateLookup);
 
+  let keyRequest = 0;
   $('btnGenerate').addEventListener('click', () => {
+    keyRequest++;
     const status = $('keyStatus');
     const size = Number(sizeSelect.value);
     const seed = $('seed').value.trim();
@@ -377,15 +383,16 @@
     const file = input.files && input.files[0];
     const status = $('keyStatus');
     if (!file) return;
+    const request = ++keyRequest;
+    input.value = '';
     if (file.size > C.LIMITS.keyFileBytes) {
       setStatus(status, () => t('error.keyTooLarge', { max: C.LIMITS.keyFileBytes }), 'error');
-      input.value = '';
       return;
     }
     const reader = new FileReader();
     reader.onload = () => {
+      if (request !== keyRequest) return;
       const r = C.importKey(String(reader.result));
-      input.value = '';
       if (!r.ok) {
         setStatus(status, () => tm(r.error), 'error');
         return;
@@ -394,26 +401,36 @@
       setKey(r.key, { type: 'import', name: file.name });
       setStatus(status, () => t('status.imported', { size: r.key.size, name: file.name }), 'success');
     };
-    reader.onerror = () => {
-      input.value = '';
-      setStatus(status, () => t('error.fileRead'), 'error');
+    const failed = () => {
+      if (request === keyRequest) setStatus(status, () => t('error.fileRead'), 'error');
     };
-    reader.readAsText(file);
+    reader.onerror = reader.onabort = failed;
+    try {
+      reader.readAsText(file);
+    } catch {
+      failed();
+    }
   });
 
   $('btnExport').addEventListener('click', () => {
     if (!state.key) return;
     const name = 'porta-key.json';
-    const blob = new Blob([C.exportKey(state.key)], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    setStatus($('keyStatus'), () => t('status.exported', { name }), 'success');
+    let url;
+    try {
+      const blob = new Blob([C.exportKey(state.key)], { type: 'application/octet-stream' });
+      url = URL.createObjectURL(blob);
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setStatus($('keyStatus'), () => t('status.exported', { name }), 'success');
+    } catch {
+      setStatus($('keyStatus'), () => t('error.fileSave'), 'error');
+    } finally {
+      a.remove();
+      if (url) setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
   });
 
   // 暗号化・原典の記号の結果の文（要約・冗字・置き換え・外した文字・警告）

@@ -51,6 +51,7 @@
     'error.keyReserved': '予約コード（reserved）が3桁の数の並びになっていません。',
     'error.keyReservedClash': '予約コード {code} が表のマスにも使われています。',
     'error.fileRead': 'ファイルを読めませんでした。',
+    'error.fileSave': 'ファイルの保存を開始できませんでした。ブラウザーの設定を確認してください。',
     'error.badSymbol': '記号の位置が表の範囲の外です。',
 
     // 警告
@@ -302,6 +303,7 @@
     'error.keyReserved': 'The reserved codes are not a list of 3-digit numbers.',
     'error.keyReservedClash': 'The reserved code {code} is also used in a table cell.',
     'error.fileRead': 'The file could not be read.',
+    'error.fileSave': 'Could not start the download. Check your browser settings.',
     'error.badSymbol': 'The symbol position is outside the table.',
 
     // 警告
