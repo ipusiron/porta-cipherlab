@@ -97,3 +97,33 @@ test('画面の処理は innerHTML・eval・document.write を使わない', () 
     assert.ok(!/\beval\(|new Function\(|document\.write/.test(src), f);
   }
 });
+
+test('表の再生成・ファイルの再選択後に以前の読み込み結果を適用しない', () => {
+  const script = read('script.js');
+  assert.match(script, /'btnGenerate'\)\.addEventListener\('click', \(\) => \{\s*keyRequest\+\+/);
+  assert.match(script, /const request = \+\+keyRequest;\s*input\.value = ''/);
+  assert.match(script, /reader\.onload = \(\) => \{\s*if \(request !== keyRequest\) return;/);
+  assert.match(script, /if \(request === keyRequest\) setStatus/);
+  assert.match(script, /finally \{\s*a\.remove\(\);\s*if \(url\) setTimeout/);
+});
+
+test('コピー拒否後に結果が変わっていれば古い操作で再選択しない', async () => {
+  const { runInNewContext } = await import('node:vm');
+  const script = read('script.js');
+  const src = script.slice(script.indexOf('let copyVersion'), script.indexOf('const LIST_MAX'));
+  let rejectCopy;
+  const messages = [];
+  const ctx = {
+    navigator: { clipboard: { writeText: () => new Promise((resolve, reject) => { rejectCopy = reject; }) } },
+    window: { isSecureContext: true },
+    t: key => key,
+    showToast: text => messages.push(text),
+  };
+  runInNewContext(src, ctx);
+  const field = { value: 'DEMO', closest: () => null, select: () => assert.fail('stale selection') };
+  const promise = ctx.copyFrom(field);
+  field.value = '';
+  rejectCopy();
+  await promise;
+  assert.deepEqual(messages, []);
+});
